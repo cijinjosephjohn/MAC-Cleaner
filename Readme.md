@@ -18,7 +18,7 @@ A standalone, zero-dependency Python tool to scan, analyze, and clean up tempora
 1. Clone or download this repository to your computer.
 2. Open your terminal and navigate to the directory:
    ```bash
-   cd Test-Folder-AG
+   cd MAC-Cleaner
    ```
 3. Run the Python script:
    ```bash
