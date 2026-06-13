@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>macOS Storage Dashboard & Cleaner</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #090d16;
+            --bg-surface: #131926;
+            --bg-card: rgba(25, 33, 51, 0.65);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            
+            --primary: #38bdf8;
+            --primary-glow: rgba(56, 189, 248, 0.15);
+            --primary-grad: linear-gradient(135deg, #38bdf8, #0284c7);
+            
+            --success: #34d399;
+            --success-grad: linear-gradient(135deg, #34d399, #059669);
+            
+            --warning: #fbbf24;
+            --warning-grad: linear-gradient(135deg, #fbbf24, #d97706);
+            
+            --danger: #f87171;
+            --danger-grad: linear-gradient(135deg, #f87171, #dc2626);
+            
+            --font-main: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(56, 189, 248, 0.05) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(16, 185, 129, 0.03) 0%, transparent 40%);
+        }
+
+        header {
+            background-color: rgba(19, 25, 38, 0.7);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 1.25rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--primary-grad);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            color: #000;
+            font-weight: 700;
+            box-shadow: 0 0 20px var(--primary-glow);
+        }
+
+        .logo-title h1 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+        }
+
+        .logo-title p {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .stats-badge-container {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .stat-badge {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 0.5rem 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .stat-badge .label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+        }
+
+        .stat-badge .val {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .main-container {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 240px 1fr;
+            height: calc(100vh - 73px);
+        }
+
+        /* Sidebar Navigation */
+        .sidebar {
+            background-color: rgba(19, 25, 38, 0.4);
+            border-right: 1px solid var(--border-color);
+            padding: 2rem 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .nav-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-family: var(--font-main);
+            font-size: 0.95rem;
+            font-weight: 500;
+            padding: 0.85rem 1rem;
+            border-radius: 10px;
+            text-align: left;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            transition: var(--transition-smooth);
+        }
+
+        .nav-btn:hover {
+            color: var(--text-primary);
+            background-color: rgba(255, 255, 255, 0.03);
+        }
+
+        .nav-btn.active {
+            color: var(--text-primary);
+            background-color: var(--primary-glow);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            box-shadow: inset 0 0 10px rgba(56, 189, 248, 0.05);
+        }
+
+        .nav-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        /* Content Area */
+        .content-area {
+            padding: 2rem;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .tab-panel {
+            display: none;
+            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Dashboard Overview Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: var(--transition-smooth);
+            backdrop-filter: blur(10px);
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(56, 189, 248, 0.25);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1.25rem;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .card-path {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-family: monospace;
+            word-break: break-all;
+            margin-top: 0.25rem;
+        }
+
+        .card-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        .card-size {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+
+        .card-meta {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .progress-bar-container {
+            height: 6px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+            margin: 1rem 0;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            border-radius: 3px;
+            width: 0%;
+            transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .progress-green { background: var(--success-grad); }
+        .progress-yellow { background: var(--warning-grad); }
+        .progress-red { background: var(--danger-grad); }
+
+        .card-actions {
+            display: flex;
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .btn {
+            font-family: var(--font-main);
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: var(--transition-smooth);
+        }
+
+        .btn-primary {
+            background: var(--primary-grad);
+            color: #000;
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-color: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-danger {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+        }
+
+        .btn-danger:hover {
+            background: var(--danger-grad);
+            color: white;
+            border-color: transparent;
+            box-shadow: 0 0 15px rgba(248, 113, 113, 0.3);
+        }
+
+        .btn-disabled {
+            background-color: rgba(255, 255, 255, 0.02) !important;
+            border-color: rgba(255, 255, 255, 0.03) !important;
+            color: rgba(255, 255, 255, 0.15) !important;
+            cursor: not-allowed !important;
+            box-shadow: none !important;
+            transform: none !important;
+        }
+
+        /* Section Title Header */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .section-header h2 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .section-header p {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-top: 0.25rem;
+        }
+
+        /* Controls Block */
+        .controls-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            align-items: flex-end;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .control-group label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .control-group input, .control-group select {
+            background-color: rgba(9, 13, 22, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: white;
+            padding: 0.65rem 1rem;
+            font-family: var(--font-main);
+            font-size: 0.9rem;
+            min-width: 180px;
+            transition: var(--transition-smooth);
+        }
+
+        .control-group input:focus, .control-group select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 10px var(--primary-glow);
+        }
+
+        /* Tables & Lists */
+        .table-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            background-color: rgba(9, 13, 22, 0.4);
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 1rem 1.5rem;
+        }
+
+        td {
+            padding: 1.1rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.95rem;
+            color: var(--text-primary);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover td {
+            background-color: rgba(255, 255, 255, 0.01);
+        }
+
+        .col-path {
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            word-break: break-all;
+        }
+
+        /* Duplicate Groups list */
+        .duplicate-group {
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            background-color: rgba(255, 255, 255, 0.01);
+            margin-bottom: 1rem;
+            overflow: hidden;
+        }
+
+        .dup-header {
+            background-color: rgba(25, 33, 51, 0.8);
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .dup-info {
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+        }
+
+        .dup-badge {
+            background-color: rgba(245, 158, 11, 0.15);
+            color: var(--warning);
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .dup-paths {
+            padding: 1rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .dup-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: monospace;
+            font-size: 0.85rem;
+            padding: 0.5rem 0;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
+        }
+
+        .dup-row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        /* Modal Details Slider */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(9, 13, 22, 0.75);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: var(--transition-smooth);
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal-content {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            width: 90%;
+            max-width: 680px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            transform: scale(0.95);
+            transition: var(--transition-smooth);
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 1.5rem 2rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            transition: var(--transition-smooth);
+        }
+
+        .close-btn:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            color: white;
+        }
+
+        .modal-body {
+            padding: 2rem;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        /* Loading Spinner */
+        .loading-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem 0;
+            gap: 1rem;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(56, 189, 248, 0.1);
+            border-radius: 50%;
+            border-top-color: var(--primary);
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Empty state styling */
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-secondary);
+        }
+
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            fill: rgba(255, 255, 255, 0.1);
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-section">
+            <div class="logo-icon"></div>
+            <div class="logo-title">
+                <h1>macOS Storage Space</h1>
+                <p>Clean Caches, Duplicates & Junk Safely</p>
+            </div>
+        </div>
+        <div class="stats-badge-container">
+            <div class="stat-badge">
+                <div>
+                    <div class="label">Audited Junk Size</div>
+                    <div id="total-audited-space" class="val">Scanning...</div>
+                </div>
+            </div>
+            <div class="stat-badge" style="border-color: rgba(52, 211, 153, 0.25);">
+                <div>
+                    <div class="label" style="color: var(--success)">Total Space Freed</div>
+                    <div id="total-freed-space" class="val" style="color: var(--success)">0 B</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <button class="nav-btn active" onclick="switchTab('dashboard')">
+                <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                Overview Dashboard
+            </button>
+            <button class="nav-btn" onclick="switchTab('unused-apps')">
+                <svg viewBox="0 0 24 24"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></svg>
+                Unused Applications
+            </button>
+            <button class="nav-btn" onclick="switchTab('large-files')">
+                <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM19 18H6c-2.21 0-4-1.79-4-4 0-2.05 1.53-3.76 3.56-3.97l1.07-.11.5-.95C8.08 7.14 9.94 6 12 6c2.62 0 4.88 1.86 5.39 4.43l.3 1.5 1.53.11c1.56.1 2.78 1.41 2.78 2.96 0 1.65-1.35 3-3 3z"/></svg>
+                Large Files Finder
+            </button>
+            <button class="nav-btn" onclick="switchTab('duplicates')">
+                <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                Duplicate Files
+            </button>
+        </nav>
+
+        <!-- Content Area -->
+        <main class="content-area">
+            
+            <!-- Tab: Dashboard -->
+            <div id="tab-dashboard" class="tab-panel active">
+                <div class="section-header">
+                    <div>
+                        <h2>Storage Overview</h2>
+                        <p>Analyze and clear standard cache and temporary files eating your storage.</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="loadDashboardData()">
+                        <svg style="width: 16px; height: 16px; fill: currentColor;" viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                        Refresh Scan
+                    </button>
+                </div>
+
+                <div id="dashboard-spinner" class="loading-container">
+                    <div class="spinner"></div>
+                    <p>Auditing file systems...</p>
+                </div>
+
+                <div id="dashboard-grid" class="dashboard-grid" style="display: none;">
+                    <!-- Cards injected here -->
+                </div>
+            </div>
+
+            <!-- Tab: Unused Applications -->
+            <div id="tab-unused-apps" class="tab-panel">
+                <div class="section-header">
+                    <div>
+                        <h2>Unused Applications</h2>
+                        <p>Find heavy apps you haven't opened in ages.</p>
+                    </div>
+                </div>
+
+                <div class="controls-card">
+                    <div class="control-group">
+                        <label for="app-min-size">Minimum Size (MB)</label>
+                        <input type="number" id="app-min-size" value="100" min="10">
+                    </div>
+                    <div class="control-group">
+                        <label for="app-unused-days">Unused Inactivity Period (Days)</label>
+                        <input type="number" id="app-unused-days" value="30" min="1">
+                    </div>
+                    <button class="btn btn-primary" onclick="scanUnusedApps()">Scan Applications</button>
+                </div>
+
+                <div id="apps-spinner" class="loading-container" style="display: none;">
+                    <div class="spinner"></div>
+                    <p>Scanning Applications...</p>
+                </div>
+
+                <div class="table-container" id="apps-table-container" style="display: none;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Application Name</th>
+                                <th>Size</th>
+                                <th>Unused Time</th>
+                                <th>Last Accessed</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="apps-table-body">
+                            <!-- Injected rows -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div id="apps-empty-state" class="empty-state">
+                    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                    <h3>No Apps Scanned</h3>
+                    <p>Adjust parameters and click scan to query system applications.</p>
+                </div>
+            </div>
+
+            <!-- Tab: Large Files Finder -->
+            <div id="tab-large-files" class="tab-panel">
+                <div class="section-header">
+                    <div>
+                        <h2>Large Files Finder</h2>
+                        <p>Locate large files (videos, archive files, or installer packages) nested in your directories.</p>
+                    </div>
+                </div>
+
+                <div class="controls-card">
+                    <div class="control-group">
+                        <label for="large-min-size">Size Threshold (MB)</label>
+                        <input type="number" id="large-min-size" value="100" min="10">
+                    </div>
+                    <div class="control-group">
+                        <label for="large-root">Root Directory</label>
+                        <input type="text" id="large-root" value="~">
+                    </div>
+                    <button class="btn btn-primary" onclick="scanLargeFiles()">Scan Files</button>
+                </div>
+
+                <div id="large-spinner" class="loading-container" style="display: none;">
+                    <div class="spinner"></div>
+                    <p>Scanning files recursively. This may take a moment...</p>
+                </div>
+
+                <div class="table-container" id="large-table-container" style="display: none;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>File Name / Path</th>
+                                <th>Size</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="large-table-body">
+                            <!-- Injected rows -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="large-empty-state" class="empty-state">
+                    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                    <h3>Start File Scan</h3>
+                    <p>Select folder (default: Home) and size limit to search for giant files.</p>
+                </div>
+            </div>
+
+            <!-- Tab: Duplicate Files -->
+            <div id="tab-duplicates" class="tab-panel">
+                <div class="section-header">
+                    <div>
+                        <h2>Duplicate Files Finder</h2>
+                        <p>Locate exact duplicates of files (size > 5MB) in a directory and reclaim storage.</p>
+                    </div>
+                </div>
+
+                <div class="controls-card">
+                    <div class="control-group">
+                        <label for="dup-root">Scan Folder</label>
+                        <input type="text" id="dup-root" value="~/Downloads">
+                    </div>
+                    <button class="btn btn-primary" onclick="scanDuplicates()">Find Duplicates</button>
+                </div>
+
+                <div id="dup-spinner" class="loading-container" style="display: none;">
+                    <div class="spinner"></div>
+                    <p>Hashing files for bit-level match comparison...</p>
+                </div>
+
+                <div id="dup-results-container" style="display: none;">
+                    <!-- Duplicate groups injected here -->
+                </div>
+
+                <div id="dup-empty-state" class="empty-state">
+                    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                    <h3>No Duplicates Scanned</h3>
+                    <p>Select a folder (like your Downloads folder) to analyze for duplicate copies.</p>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Modal Overlay -->
+    <div id="modal" class="modal-overlay" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 id="modal-title">Folder Details</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modal-body">
+                <!-- Modal content -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let totalSpaceFreedBytes = 0;
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(1024));
+            return parseFloat((bytes / Math.pow(1024, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));
+            
+            // Activate button
+            const activeBtn = Array.from(document.querySelectorAll('.nav-btn')).find(btn => btn.textContent.toLowerCase().includes(tabName.replace('-', ' ')));
+            if (activeBtn) activeBtn.classList.add('active');
+
+            // Show panel
+            const panel = document.getElementById('tab-' + tabName);
+            if (panel) panel.classList.add('active');
+        }
+
+        // --- DASHBOARD OVERVIEW ---
+        async function loadDashboardData() {
+            const grid = document.getElementById('dashboard-grid');
+            const spinner = document.getElementById('dashboard-spinner');
+            
+            grid.style.display = 'none';
+            spinner.style.display = 'flex';
+
+            try {
+                const response = await fetch('/api/scan');
+                const data = await response.json();
+                
+                document.getElementById('total-audited-space').textContent = data.total_junk_size_str;
+                
+                grid.innerHTML = '';
+                const max_size = Math.max(...Object.values(data.categories).map(c => c.size), 1);
+
+                for (const [name, info] of Object.entries(data.categories)) {
+                    const pct = (info.size / max_size) * 100;
+                    
+                    let progressClass = 'progress-green';
+                    if (info.size > 1024 * 1024 * 1024) progressClass = 'progress-red';
+                    else if (info.size > 100 * 1024 * 1024) progressClass = 'progress-yellow';
+
+                    const isCleanable = info.size > 0 && name !== "Downloads Folder";
+                    const cleanBtnHtml = isCleanable 
+                        ? `<button class="btn btn-danger" onclick="cleanFolder('${info.path}', '${name}')">Clean Cache</button>`
+                        : `<button class="btn btn-secondary btn-disabled" disabled>Clean Cache</button>`;
+
+                    const inspectBtnHtml = info.size > 0
+                        ? `<button class="btn btn-secondary" onclick="inspectFolder('${info.path}', '${name}')">Inspect</button>`
+                        : `<button class="btn btn-secondary btn-disabled" disabled>Inspect</button>`;
+
+                    grid.innerHTML += `
+                        <div class="card">
+                            <div>
+                                <div class="card-header">
+                                    <div>
+                                        <div class="card-title">${name}</div>
+                                        <div class="card-path">${info.path}</div>
+                                    </div>
+                                    <div class="card-icon">📁</div>
+                                </div>
+                                <div class="card-size">${info.size_str}</div>
+                                <div class="card-meta">${info.count} files detected</div>
+                                <div class="progress-bar-container">
+                                    <div class="progress-bar ${progressClass}" style="width: ${pct}%"></div>
+                                </div>
+                            </div>
+                            <div class="card-actions">
+                                ${inspectBtnHtml}
+                                ${cleanBtnHtml}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                grid.style.display = 'grid';
+                spinner.style.display = 'none';
+            } catch (err) {
+                console.error("Failed to load dashboard data:", err);
+                spinner.innerHTML = `<p style="color: var(--danger)">Error loading system information.</p>`;
+            }
+        }
+
+        // --- CLEAN FOLDER ACTION ---
+        async function cleanFolder(path, label) {
+            if (!confirm(`Are you sure you want to clean "${label}"?\n\nPath: ${path}\nThis will delete the folder contents safely.`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/clean', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path: path, label: label })
+                });
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert(`Clean completed! Freeing up space.`);
+                    // Increment counter
+                    const freed = result.freed_str;
+                    totalSpaceFreedBytes += parseSizeStr(freed);
+                    document.getElementById('total-freed-space').textContent = formatBytes(totalSpaceFreedBytes);
+                    // Refresh dashboard
+                    loadDashboardData();
+                } else {
+                    alert("Error cleaning folder: " + result.error);
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Error calling server API.");
+            }
+        }
+
+        function parseSizeStr(str) {
+            const num = parseFloat(str);
+            if (str.includes('GB')) return num * 1024 * 1024 * 1024;
+            if (str.includes('MB')) return num * 1024 * 1024;
+            if (str.includes('KB')) return num * 1024;
+            return num;
+        }
+
+        // --- INSPECT SUBFOLDERS DETAILS ---
+        async function inspectFolder(path, label) {
+            const modal = document.getElementById('modal');
+            const title = document.getElementById('modal-title');
+            const body = document.getElementById('modal-body');
+            
+            title.textContent = `Inspect Folder: ${label}`;
+            body.innerHTML = `
+                <div class="loading-container">
+                    <div class="spinner"></div>
+                    <p>Listing subdirectories...</p>
+                </div>
+            `;
+            
+            modal.classList.add('active');
+
+            try {
+                const response = await fetch(`/api/inspect?path=${encodeURIComponent(path)}`);
+                const data = await response.json();
+                
+                if (data.error) {
+                    body.innerHTML = `<p style="color: var(--danger)">Error: ${data.error}</p>`;
+                    return;
+                }
+
+                if (!data.items || data.items.length === 0) {
+                    body.innerHTML = `<p>This folder is empty.</p>`;
+                    return;
+                }
+
+                let html = `<div class="table-container"><table>
+                    <thead>
+                        <tr>
+                            <th>Subfolder/File Name</th>
+                            <th>Size</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+                
+                data.items.forEach(item => {
+                    // Safe cleanup individual subfolder
+                    const deleteBtn = `<button class="btn btn-danger" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" onclick="cleanFolder('${item.path}', '${item.name}')">Delete</button>`;
+                    html += `
+                        <tr>
+                            <td>${item.name}</td>
+                            <td>${item.size_str}</td>
+                            <td>${deleteBtn}</td>
+                        </tr>
+                    `;
+                });
+                
+                html += `</tbody></table></div>`;
+                body.innerHTML = html;
+            } catch (err) {
+                body.innerHTML = `<p style="color: var(--danger)">Error loading subdirectory stats.</p>`;
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+        }
+
+        // --- UNUSED APPLICATIONS ---
+        async function scanUnusedApps() {
+            const minSize = document.getElementById('app-min-size').value;
+            const days = document.getElementById('app-unused-days').value;
+            
+            const spinner = document.getElementById('apps-spinner');
+            const tableContainer = document.getElementById('apps-table-container');
+            const emptyState = document.getElementById('apps-empty-state');
+            const tbody = document.getElementById('apps-table-body');
+
+            tableContainer.style.display = 'none';
+            emptyState.style.display = 'none';
+            spinner.style.display = 'flex';
+
+            try {
+                const response = await fetch(`/api/unused-apps?min_size=${minSize}&days=${days}`);
+                const data = await response.json();
+                
+                tbody.innerHTML = '';
+                
+                if (!data || data.length === 0) {
+                    emptyState.style.display = 'block';
+                    emptyState.innerHTML = `
+                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                        <h3>No Unused Applications Found</h3>
+                        <p>No applications match the criteria of being > ${minSize}MB and unused for ${days}+ days.</p>
+                    `;
+                    spinner.style.display = 'none';
+                    return;
+                }
+
+                data.forEach(app => {
+                    const uninstallBtn = `<button class="btn btn-danger" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;" onclick="cleanFolder('${app.path}', '${app.name}')">Uninstall</button>`;
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><strong>${app.name}</strong><br><span style="font-size: 0.75rem; color: var(--text-secondary);">${app.path}</span></td>
+                            <td>${formatBytes(app.size)}</td>
+                            <td>${app.days_unused} days</td>
+                            <td>${app.last_accessed}</td>
+                            <td>${uninstallBtn}</td>
+                        </tr>
+                    `;
+                });
+
+                tableContainer.style.display = 'block';
+                spinner.style.display = 'none';
+            } catch (err) {
+                console.error(err);
+                spinner.innerHTML = `<p style="color: var(--danger)">Error performing scan.</p>`;
+            }
+        }
+
+        // --- LARGE FILES ---
+        async function scanLargeFiles() {
+            const threshold = document.getElementById('large-min-size').value;
+            const root = document.getElementById('large-root').value;
+            
+            const spinner = document.getElementById('large-spinner');
+            const tableContainer = document.getElementById('large-table-container');
+            const emptyState = document.getElementById('large-empty-state');
+            const tbody = document.getElementById('large-table-body');
+
+            tableContainer.style.display = 'none';
+            emptyState.style.display = 'none';
+            spinner.style.display = 'flex';
+
+            try {
+                const response = await fetch(`/api/large-files?threshold=${threshold}&root=${encodeURIComponent(root)}`);
+                const data = await response.json();
+                
+                tbody.innerHTML = '';
+                
+                if (!data || data.length === 0) {
+                    emptyState.style.display = 'block';
+                    emptyState.innerHTML = `
+                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                        <h3>No Large Files Found</h3>
+                        <p>No files matched criteria of being > ${threshold}MB in directory ${root}.</p>
+                    `;
+                    spinner.style.display = 'none';
+                    return;
+                }
+
+                data.forEach(file => {
+                    const deleteBtn = `<button class="btn btn-danger" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;" onclick="cleanFolder('${file[0]}', 'File: ${file[0].split('/').pop()}')">Delete</button>`;
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="col-path">${file[0]}</td>
+                            <td>${formatBytes(file[1])}</td>
+                            <td>${deleteBtn}</td>
+                        </tr>
+                    `;
+                });
+
+                tableContainer.style.display = 'block';
+                spinner.style.display = 'none';
+            } catch (err) {
+                console.error(err);
+                spinner.innerHTML = `<p style="color: var(--danger)">Error scanning large files.</p>`;
+            }
+        }
+
+        // --- DUPLICATE FILES ---
+        async function scanDuplicates() {
+            const root = document.getElementById('dup-root').value;
+            
+            const spinner = document.getElementById('dup-spinner');
+            const resultsContainer = document.getElementById('dup-results-container');
+            const emptyState = document.getElementById('dup-empty-state');
+
+            resultsContainer.style.display = 'none';
+            emptyState.style.display = 'none';
+            spinner.style.display = 'flex';
+
+            try {
+                const response = await fetch(`/api/duplicates?root=${encodeURIComponent(root)}`);
+                const data = await response.json();
+                
+                resultsContainer.innerHTML = '';
+                
+                if (!data || data.length === 0) {
+                    emptyState.style.display = 'block';
+                    emptyState.innerHTML = `
+                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                        <h3>No Duplicate Files Found</h3>
+                        <p>No duplicates (size > 5MB) found inside ${root}.</p>
+                    `;
+                    spinner.style.display = 'none';
+                    return;
+                }
+
+                data.forEach((group, index) => {
+                    let groupHtml = `
+                        <div class="duplicate-group">
+                            <div class="dup-header">
+                                <div class="dup-info">
+                                    <div class="dup-badge">Group ${index + 1}</div>
+                                    <div><strong>Size:</strong> ${group.size_str}</div>
+                                    <div style="color: var(--danger);"><strong>Potential Savings:</strong> ${group.wasted_str}</div>
+                                </div>
+                            </div>
+                            <div class="dup-paths">
+                    `;
+                    
+                    group.paths.forEach((path, pIndex) => {
+                        const filename = path.split('/').pop();
+                        const deleteBtn = `<button class="btn btn-danger" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" onclick="cleanFolder('${path}', '${filename}')">Delete Copy</button>`;
+                        groupHtml += `
+                            <div class="dup-row">
+                                <div>[${pIndex + 1}] ${path}</div>
+                                <div>${deleteBtn}</div>
+                            </div>
+                        `;
+                    });
+
+                    groupHtml += `
+                            </div>
+                        </div>
+                    `;
+                    resultsContainer.innerHTML += groupHtml;
+                });
+
+                resultsContainer.style.display = 'block';
+                spinner.style.display = 'none';
+            } catch (err) {
+                console.error(err);
+                spinner.innerHTML = `<p style="color: var(--danger)">Error scanning duplicates.</p>`;
+            }
+        }
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', () => {
+            loadDashboardData();
+        });
+    </script>
+</body>
+</html>
