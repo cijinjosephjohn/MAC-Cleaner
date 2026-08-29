@@ -196,30 +196,41 @@ def clean_path_safely(path, label):
     
     if confirm == 'yes':
         print(f"Cleaning {label}...")
-        try:
-            # For directories, recreate them empty or delete files inside depending on folder type
-            import shutil
-            if os.path.isdir(expanded):
-                # Safe cleanup: instead of deleting the directory itself (which might break app permissions),
-                # we delete the contents.
-                for filename in os.listdir(expanded):
-                    file_path = os.path.join(expanded, filename)
-                    try:
-                        if os.path.isfile(file_path) or os.path.islink(file_path):
-                            os.unlink(file_path)
-                        elif os.path.isdir(file_path):
-                            shutil.rmtree(file_path)
-                    except Exception as e:
-                        print(f"  Failed to delete {filename}: {e}")
-            else:
+        import shutil
+        skipped = []
+        if os.path.isdir(expanded):
+            # Safe cleanup: delete contents, not the directory itself.
+            try:
+                entries = os.listdir(expanded)
+            except PermissionError as e:
+                print(f"{RED}Cannot list directory: {e}{RESET}")
+                return
+            for filename in entries:
+                file_path = os.path.join(expanded, filename)
+                try:
+                    if os.path.isfile(file_path) or os.path.islink(file_path):
+                        os.unlink(file_path)
+                    elif os.path.isdir(file_path):
+                        shutil.rmtree(file_path)
+                except PermissionError:
+                    skipped.append(filename)
+                    print(f"  {YELLOW}Skipped (protected): {filename}{RESET}")
+                except Exception as e:
+                    skipped.append(filename)
+                    print(f"  {RED}Failed to delete {filename}: {e}{RESET}")
+        else:
+            try:
                 os.remove(expanded)
-            
-            # Re-check size
-            new_size, _ = get_dir_size(path)
-            freed = size - new_size
-            print(f"{GREEN}Successfully cleaned! Freed {format_size(freed)}.{RESET}")
-        except Exception as e:
-            print(f"{RED}Error during cleanup: {e}{RESET}")
+            except PermissionError as e:
+                print(f"{RED}Cannot delete file (permission denied): {e}{RESET}")
+                return
+
+        # Re-check size
+        new_size, _ = get_dir_size(path)
+        freed = size - new_size
+        if skipped:
+            print(f"{YELLOW}Skipped {len(skipped)} protected item(s) that require higher privileges.{RESET}")
+        print(f"{GREEN}Done! Freed {format_size(freed)}.{RESET}")
     else:
         print(f"{YELLOW}Cleanup cancelled.{RESET}")
 
@@ -456,22 +467,47 @@ class DashboardHTTPRequestHandler(BaseHTTPRequestHandler):
         if not os.path.exists(expanded):
             return {"success": False, "error": "Path does not exist"}
             
-        try:
-            import shutil
-            size, _ = get_dir_size(path)
-            if os.path.isdir(expanded):
-                for filename in os.listdir(expanded):
-                    file_path = os.path.join(expanded, filename)
+        import shutil
+        size, _ = get_dir_size(path)
+        skipped = []
+        deleted = 0
+
+        if os.path.isdir(expanded):
+            try:
+                entries = os.listdir(expanded)
+            except PermissionError as e:
+                return {"success": False, "error": str(e)}
+
+            for filename in entries:
+                file_path = os.path.join(expanded, filename)
+                try:
                     if os.path.isfile(file_path) or os.path.islink(file_path):
                         os.unlink(file_path)
+                        deleted += 1
                     elif os.path.isdir(file_path):
                         shutil.rmtree(file_path)
-            else:
+                        deleted += 1
+                except PermissionError:
+                    skipped.append(filename)
+                except Exception as e:
+                    skipped.append(f"{filename} ({e})")
+        else:
+            try:
                 os.remove(expanded)
-                
-            return {"success": True, "freed_str": format_size(size)}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+                deleted += 1
+            except PermissionError as e:
+                return {"success": False, "error": str(e)}
+
+        new_size, _ = get_dir_size(path)
+        freed = size - new_size
+        result = {
+            "success": True,
+            "freed_str": format_size(freed),
+            "deleted": deleted,
+        }
+        if skipped:
+            result["warning"] = f"Skipped {len(skipped)} protected item(s): {', '.join(skipped[:5])}"
+        return result
 
 def start_web_server(port=8000):
     server_address = ('', port)
